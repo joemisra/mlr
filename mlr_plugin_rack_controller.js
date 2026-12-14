@@ -136,6 +136,18 @@ function excludeInventory(format, incoming) {
 function plug_au_blacklisted() { excludeInventory("au", arguments); }
 function plug_vst3_blacklisted() { excludeInventory("vst3", arguments); }
 
+// Accept scanner replies wrapped in an explicit Max list as well as named
+// messages. Only inventory selectors belong here; never dispatch arbitrary
+// list contents as controller commands.
+function list() {
+	var values = argsArray(arguments);
+	var selector = values.shift();
+	if (selector === "plug_vst3") plug_vst3.apply(this, values);
+	else if (selector === "plug_au") plug_au.apply(this, values);
+	else if (selector === "plug_vst3_blacklisted") plug_vst3_blacklisted.apply(this, values);
+	else if (selector === "plug_au_blacklisted") plug_au_blacklisted.apply(this, values);
+}
+
 
 function refresh() {
 	if (inventoryRequestActive) {

@@ -236,3 +236,24 @@ test('blacklisted AU and VST3 scan replies are handled and excluded in either or
  c.refresh();c.plug_au('Vendor/Bad AU');c.publishInventory();
  assert.equal(c.rackState.inventory.au.length,1,'a fresh cache listing clears prior blacklist bookkeeping');
 });
+
+test('rack controller accepts list-wrapped inventory without dispatching commands', () => {
+ const named=[]; function Task(){};
+ Task.prototype.cancel=Task.prototype.schedule=Task.prototype.repeat=function(){};
+ const c=vm.createContext({autowatch:0,inlets:1,outlets:1,Task,require:()=>Rack,messnamed:(...args)=>named.push(args),outlet(){}});
+ vm.runInContext(fs.readFileSync(path.join(ROOT,'mlr_plugin_rack_controller.js'),'utf8'),c);
+ c.list('plug_vst3','Vendor/Good','Effect');
+ c.list('plug_au','Vendor/Good AU');
+ c.list('plug_vst3','Vendor/Bad VST3');
+ c.list('plug_vst3_blacklisted','Vendor/Bad VST3');
+ c.list('plug_au_blacklisted','Vendor/Bad AU');
+ c.list('plug_au','Vendor/Bad AU');
+ c.publishInventory();
+ assert.equal(c.rackState.inventory.vst3.length,1);
+ assert.equal(c.rackState.inventory.vst3[0].uri,'C74_VST3:/Vendor/Good Effect');
+ assert.equal(c.rackState.inventory.au.length,1);
+ named.length=0;
+ c.list();c.list(0,1);c.list('sessionNew');c.list('command',0,0,'clear');
+ assert.equal(named.length,0);
+ assert.equal(c.rackState.inventory.vst3.length,1);
+});
