@@ -279,6 +279,18 @@ function reportError(operation, error) {
 	if (maxAPI) maxAPI.outlet("session_error", String(operation), message);
 }
 
+if (maxAPI && require("./mlr_product.js").liveHost) {
+	maxAPI.addHandler("extract_clip", async (id, track, payload) => {
+		try {
+			const region = JSON.parse(payload);
+			const file = await require("./rta_extract.js").extract(region);
+			await maxAPI.outlet("clip_ready", id, track, file);
+		} catch (error) {
+			await maxAPI.outlet("clip_error", id, track, error.message);
+		}
+	});
+}
+
 if (maxAPI) {
 	maxAPI.addHandler("save_bundle", (destination, dictName) =>
 		prepareSave(destination, dictName).catch((error) => reportError("save", error)));
@@ -291,6 +303,7 @@ if (maxAPI) {
 	maxAPI.addHandler("rack_move", (group, from, to, fromPayload, toPayload) =>
 		rackMove(group, from, to, fromPayload, toPayload).catch((error) => reportError("rack move", error)));
 	maxAPI.addHandler("status", () => maxAPI.outlet("manager_status", currentBundle || ""));
+	if (require("./mlr_product.js").liveHost) maxAPI.outlet("live_manager_ready");
 }
 
 module.exports = {

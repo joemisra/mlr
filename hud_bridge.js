@@ -7,6 +7,7 @@ inlets = 1;
 outlets = 1;
 
 var liveHost = typeof require === "function" && require("mlr_product.js").liveHost;
+var clipReader = liveHost ? require("rta_clip.js") : null;
 var hudBpmValue = 120;
 var hudQuantizeValue = 16;
 var waveformCache = {};
@@ -340,4 +341,14 @@ function bank_drop() {
 
 function sample_folder_remove(folderId) {
 	messnamed("sample_bank", "removeFolder", String(folderId || ""));
+}
+
+function grab_live(track, mode) {
+	if (!liveHost) return;
+	try {
+		var region = clipReader.selectedRegion(String(mode));
+		messnamed("mlr_session_cmd", "extract_clip", track, JSON.stringify(region));
+	} catch (error) {
+		publish("notice", "error", String(error.message || error));
+	}
 }

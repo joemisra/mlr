@@ -9844,7 +9844,8 @@ function sessionApplyTrack(trackIndex, source) {
 	// suppress write-through while this authoritative feedback is in flight.
 	messnamed(trackNumber + "[sample]select", track.buffer > 0 ? track.buffer - 1 : -1);
 	sendNamedInt(trackNumber + "[box]len", track.length);
-	messnamed("[mlr]ch", trackNumber, track.buffer, track.octave,
+	// Send through a receiver into coll. Its named xcoll proxy rejects lists.
+	messnamed("mlr_track_store", trackNumber, track.buffer, track.octave,
 		track.length, track.speed, track.reverse ? 1 : 0, track.speedMode,
 		track.channel, track.randomOffset ? 1 : 0);
 	messnamed("sample_bank", "syncTrackBuffer", trackIndex, track.buffer);

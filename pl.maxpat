@@ -16,6 +16,8 @@
       700.0
     ],
     "boxes": [
+      { "box": { "id": "position-valid", "maxclass": "newobj", "text": ">= 2", "patching_rect": [ 930.0, 705.0, 42.0, 22.0 ] } },
+      { "box": { "id": "position-gate", "maxclass": "newobj", "text": "gate", "patching_rect": [ 930.0, 740.0, 42.0, 22.0 ] } },
       {
         "box": {
           "id": "obj-phasecut",
@@ -4704,6 +4706,9 @@
       }
     ],
     "lines": [
+      { "patchline": { "source": [ "obj-100", 1 ], "destination": [ "position-valid", 0 ], "order": 2 } },
+      { "patchline": { "source": [ "position-valid", 0 ], "destination": [ "position-gate", 0 ] } },
+      { "patchline": { "source": [ "position-gate", 0 ], "destination": [ "obj-36", 0 ] } },
       {
         "patchline": {
           "source": [
@@ -5947,10 +5952,7 @@
       },
       {
         "patchline": {
-          "destination": [
-            "obj-36",
-            0
-          ],
+          "destination": [ "position-gate", 1 ],
           "source": [
             "obj-60",
             0

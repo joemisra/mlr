@@ -74,3 +74,17 @@ test('Live host embeds a named Max Instrument project and both window controls h
  const capture = JSON.parse(fs.readFileSync(path.join(dest, 'mlr_track_capture.maxpat'))).patcher;
  assert.equal(capture.boxes.find(({box}) => box.id === 'obj-counter-reset').box.text, 'set 0');
 });
+
+test('host installation keeps the previous runtime and detects damaged dependencies', t => {
+ const {install,verify} = require('../scripts/install_rta_host');
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'rta-install-'));
+ t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+ const folder=install(home);
+ assert.ok(verify(folder));
+ fs.appendFileSync(path.join(folder,'hud.js'),'// modified');
+ assert.throws(()=>verify(folder),/Changed file: hud.js/);
+ install(home);
+ assert.ok(verify(folder));
+ const backups=path.join(home,'Music/RTA/Host Backups');
+ assert.ok(fs.readdirSync(backups).some(name=>fs.existsSync(path.join(backups,name,'previous','hud.js'))));
+});

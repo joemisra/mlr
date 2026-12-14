@@ -515,3 +515,35 @@ test('drops wait for an active load and removal refuses to mutate its catalog', 
 	assert.equal(h.context.sampleRecords.length, 2);
 	assert.equal(h.context.runtimeAssignments[0], 0);
 });
+
+test('appending a Live sample loads only its new buffer and duplicates never stop players', () => {
+ const h = createHarness({});
+ const c = h.context;
+ c.importFile('/kit/one.wav');
+ runScheduledTasks(h);
+ c.assign(0,0);
+ h.namedMessages.length=0;
+ c.importLiveClip(1,'/Live/two.wav');
+ runScheduledTasks(h);
+ c.importLiveClip(2,'/Live/two.wav');
+ runScheduledTasks(h);
+ assert.deepEqual(Array.from(c.runtimeAssignments.slice(0,3)),[0,1,1]);
+ assert.deepEqual(h.namedMessages.filter(m=>m[0]==='[samplebank]path').map(m=>m[1]),['/Live/two.wav']);
+ assert.ok(!h.namedMessages.some(m=>m[0]==='[mlr]stop'||m[0]==='[samplebank]reset'||m[0]==='2[sample]select'));
+});
+
+test('assignment and New during a bank load take precedence over initial assignments', () => {
+ const h=createHarness({});
+ const c=h.context;
+ const load=()=>c.startBankLoad('test',{samples:['/a.wav','/b.wav'],trackAssignments:[0]},'json');
+ load();
+ c.assign(0,1);
+ c.sessionSnapshot('test');
+ assert.equal(h.dictionaries.mlr_session_bank_fragment.assignments[0],1);
+ runScheduledTasks(h);
+ assert.equal(c.runtimeAssignments[0],1);
+ load();
+ c.sessionNew();
+ runScheduledTasks(h);
+ assert.ok(c.runtimeAssignments.every(value=>value===-1));
+});

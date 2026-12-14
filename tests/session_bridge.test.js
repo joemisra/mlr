@@ -8,7 +8,7 @@ const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'mlr_session_bridge.js
 const Core = require('../mlr_session_core.js');
 const Model = require('../hud_model.js');
 
-function createHarness() {
+function createHarness(liveHost = false) {
 	const named = [];
 	const outlets = [];
 	const tasks = [];
@@ -29,7 +29,7 @@ function createHarness() {
 		autowatch: 0, inlets: 0, outlets: 0, Task, Dict,
 		require(name) {
 			if (name === 'mlr_session_core.js') return Core;
-			if (name === 'hud_model.js') return Model;
+			if (name === 'hud_model.js') return {...Model, Product:{...Model.Product,liveHost}};
 			throw new Error(`unexpected module ${name}`);
 		},
 		messnamed(...args) { named.push(args); },
@@ -157,4 +157,61 @@ test('session snapshot can be cancelled without leaving a busy transaction', () 
 	assert.deepEqual(Object.keys(harness.context.pendingTransactions), []);
 	assert.equal(harness.context.status.busy, 0);
 	assert.equal(harness.context.status.message, 'Cancelled for test');
+});
+
+test('cancelled Open preserves edits and an abandoned Save cannot later trigger New', () => {
+ const {context:c} = createHarness();
+ c.status.dirty = 1;
+ c.command('open');
+ c.confirm('discard');
+ c.dialog_cancel();
+ assert.equal(c.status.dirty,1);
+ for (const abandon of [()=>c.dialog_cancel(),()=>c.session_error('save','failed'),()=>c.cancel_snapshot()]) {
+  c.command('new');
+  c.confirm('save');
+  assert.equal(c.saveAfterAction,'new');
+  abandon();
+  assert.equal(c.saveAfterAction,'');
+ }
+});
+
+test('Live recalls a saved link once after both Live and Node are ready', () => {
+ for (const nodeFirst of [false,true]) {
+  const {context:c,outlets,named} = createHarness(true);
+  const path = '/tmp/ṛta take 2.mlr-session';
+  c.save_complete(path,'take');
+  const link = named.find(m=>m[0]==='rta_live_link')[1];
+  const h = createHarness(true);
+  if(nodeFirst) h.context.live_manager_ready();
+  h.context.live_recall(link);
+  assert.equal(h.outlets.length,Number(nodeFirst));
+  h.context.live_manager_ready();
+  h.context.live_recall(link);
+  assert.deepEqual(h.outlets,[[0,'open_bundle',path]]);
+  assert.equal(outlets.length,0);
+ }
+});
+
+test('Live respects unsaved edits and ignores stale grabs across session changes', () => {
+ const {context:c,outlets,named} = createHarness(true);
+ c.status.dirty=1;
+ c.live_manager_ready();
+ c.live_recall('bundle_%2Ftmp%2Fold.mlr-session');
+ assert.equal(outlets.length,0);
+ c.extract_clip(15,'{}');
+ c.clip_ready(1,15,'/tmp/a.wav');
+ c.extract_clip(0,'{}');
+ c.open_path('/tmp/b.mlr-session');
+ c.clip_ready(2,0,'/tmp/b.wav');
+ assert.deepEqual(named.filter(m=>m[0]==='sample_bank'),[['sample_bank','importLiveClip',15,'/tmp/a.wav']]);
+});
+
+test('Live grabs can finish out of order across tracks while the newest selection wins per track',()=>{
+ const {context:c,named}=createHarness(true);
+ c.live_manager_ready();
+ for(const track of [1,2,1]) c.extract_clip(track,'{}');
+ c.clip_ready(3,1,'new.wav');
+ c.clip_ready(2,2,'second.wav');
+ c.clip_ready(1,1,'old.wav');
+ assert.deepEqual(named.filter(m=>m[1]==='importLiveClip').map(m=>m[3]),['new.wav','second.wav']);
 });

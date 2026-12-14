@@ -4414,10 +4414,10 @@ test('session track recall sets reverse absolutely without issuing a toggle comm
 	assert.equal(harness.namedMessages.some((message) =>
 		message[0] === '2[sample]select' && message[1] === 1), true);
 	assert.equal(harness.namedMessages.some((message) =>
-		message[0] === '[mlr]ch' && message[1] === 2 && message[2] === 2 &&
+		message[0] === 'mlr_track_store' && message[1] === 2 && message[2] === 2 &&
 		message[6] === 1), true);
 	assert.equal(harness.namedMessages.some((message) =>
-		message[0] === '[mlr]ch' && message[1] === 'store'), false);
+		message[0] === '[mlr]ch'), false);
 	assert.equal(harness.namedMessages.some((message) =>
 		message[0] === 'sample_bank' && message[1] === 'syncTrackBuffer' &&
 		message[2] === 0 && message[3] === 2), true);
@@ -4429,7 +4429,7 @@ test('session track recall sets reverse absolutely without issuing a toggle comm
 	assert.equal(harness.namedMessages.some((message) =>
 		message[0] === '2[box]rev' && message[1] === 'set' && message[2] === 0), true);
 	assert.equal(harness.namedMessages.some((message) =>
-		message[0] === '[mlr]ch' && message[1] === 2 && message[2] === 2 &&
+		message[0] === 'mlr_track_store' && message[1] === 2 && message[2] === 2 &&
 		message[6] === 0), true);
 });
 

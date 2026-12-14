@@ -20,8 +20,31 @@ button there for the RNBO lab. Start Live's transport to supply the beat
 phase, then use ṛta's normal launch controls. The strip shows the BPM received by the sample players. Pulse flashes when their quantized launch clock fires. Select a file and track in Samples, click Assign, then trigger a slice on the grid.
 The instrument returns ṛta’s stereo master to the MIDI track. Use the grid and HUD for launches. Live audio tracks can receive and record the stereo output pairs listed below.
 
-Use the HUD Session page to save and reopen .mlr-session folders. Keep the
-session alongside the Live Set. Set recall of ṛta programming is separate from Live Set recall.
+## Live clips
+
+Select an audio clip in Live’s Clip View and finish recording. In the HUD,
+open Samples, select a destination track and click **Grab Clip** for the
+start/end markers or **Grab Loop** for the enabled loop brace. The track
+gets the new sample without launching it. Other tracks keep their buffers.
+
+The host uses FFmpeg (Homebrew on macOS) to copy the source region to
+`~/Music/RTA/Live` as stereo 32-bit float WAV. Warp markers locate the
+source boundaries. To capture time stretching, fades, pitch or effects,
+resample in Live first. Keep those WAVs with your backups.
+
+## Saving and installing
+
+Save the .mlr-session folder from the HUD, then save the Live Set.
+Live remembers the absolute path and opens the latest saved version stopped.
+Musical edits require a HUD save. Sets linked to the same folder share edits.
+Use Save As for independent versions. If you move the folder, open it in
+the HUD and save the Set again. New clears the link.
+
+With the device unloaded, run `node scripts/install_rta_host.js` from the
+checkout to rebuild and verify the complete instrument in the default macOS
+User Library. The previous installation stays under `~/Music/RTA/Host Backups`.
+Existing template files stay in place. Use the template pointing to the full
+User Library installation. An isolated Imported .amxd lacks the runtime.
 
 Build a fresh folder with `node scripts/build_rta_host.js OUTPUT_DIRECTORY`.
 

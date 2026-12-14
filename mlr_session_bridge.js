@@ -41,6 +41,63 @@ function argsArray(args) {
 	return Array.prototype.slice.call(args || []);
 }
 
+var managerReady = false;
+var recallPath = "";
+var recallClosed = false;
+var clipRequest = 0;
+var pendingClips = {};
+
+function extract_clip(track, payload) {
+	if (!Model.Product.liveHost || status.busy || !managerReady) {
+		publish("notice", "warn", "Wait for session startup to finish");
+		return;
+	}
+	if (!Number.isInteger(track) || track < 0 || track >= 16) {
+		publish("notice", "warn", "Select sample track 1–16");
+		return;
+	}
+	publish("notice", "info", "Grabbing Live audio…");
+	pendingClips[track] = ++clipRequest;
+	outlet(0, "extract_clip", clipRequest, track, payload);
+}
+
+function clip_ready(id, track, file) {
+	if (Number(id) !== pendingClips[track]) return;
+	delete pendingClips[track];
+	messnamed("sample_bank", "importLiveClip", track, file);
+}
+
+function clip_error(id, track, message) {
+	if (Number(id) !== pendingClips[track]) return;
+	delete pendingClips[track];
+	publish("notice", "error", String(message));
+}
+
+function linkSession() {
+	if (!Model.Product.liveHost) return;
+	recallClosed = true;
+	messnamed("rta_live_link", status.path ? "bundle_" + encodeURIComponent(status.path) : "none");
+}
+
+function live_manager_ready() {
+	managerReady = true;
+	restoreLiveLink();
+}
+
+function live_recall(value) {
+	if (!Model.Product.liveHost || recallClosed || String(value).indexOf("bundle_") !== 0) return;
+	try { recallPath = decodeURIComponent(String(value).slice(7)); }
+	catch (error) { return; }
+	restoreLiveLink();
+}
+
+function restoreLiveLink() {
+	if (!managerReady || !recallPath || recallClosed) return;
+	recallClosed = true;
+	if (status.dirty || status.busy || recordingActive || status.path) return;
+	if (/\.mlr-session$/i.test(recallPath)) open_path(recallPath);
+}
+
 function publish() {
 	var args = argsArray(arguments);
 	messnamed.apply(this, ["mlr_hud_state"].concat(args));
@@ -111,6 +168,7 @@ function transactionId() {
 
 function beginSnapshot(operation, path) {
 	if (recordingActive) {
+		saveAfterAction = "";
 		status.message = "Stop live recording before saving";
 		publish("notice", "warn", status.message);
 		publishStatus();
@@ -255,6 +313,7 @@ function snapshotTimeout(id) {
 	if (!transaction.fragments.rack) missing.push("plug-in rack");
 	transaction.task.cancel();
 	delete pendingTransactions[id];
+	saveAfterAction = "";
 	var timeoutMessage = "Session snapshot timed out · missing " + missing.join(", ");
 	setBusy("", timeoutMessage);
 	if (typeof post === "function") post("[mlr session] " + timeoutMessage + "\n");
@@ -262,6 +321,7 @@ function snapshotTimeout(id) {
 }
 
 function cancel_snapshot(reason) {
+	saveAfterAction = "";
 	for (var id in pendingTransactions) {
 		var transaction = pendingTransactions[id];
 		if (transaction && transaction.task) transaction.task.cancel();
@@ -269,6 +329,12 @@ function cancel_snapshot(reason) {
 	pendingTransactions = {};
 	activeSaveDocument = null;
 	setBusy("", String(reason || "Session snapshot cancelled"));
+}
+
+function dialog_cancel() {
+	saveAfterAction = "";
+	status.message = "Canceled";
+	publishStatus();
 }
 
 function requestDialog(kind) {
@@ -300,6 +366,7 @@ function command(action) {
 
 function performAction(action) {
 	if (action === "new") {
+		pendingClips = {};
 		setBusy("new", "Creating new session…");
 		messnamed("gridrouter", "sessionNew");
 		messnamed("sample_bank", "sessionNew");
@@ -316,6 +383,7 @@ function performAction(action) {
 		currentDocument = null;
 		status.name = "Untitled";
 		status.path = "";
+		linkSession();
 		status.dirty = 0;
 		mutationSerial = 0;
 		status.missing = [];
@@ -333,7 +401,6 @@ function confirm(choice) {
 		status.message = "Canceled";
 		publishStatus();
 	} else if (selected === "discard") {
-		status.dirty = 0;
 		performAction(action);
 	} else if (selected === "save") {
 		saveAfterAction = action;
@@ -350,6 +417,7 @@ function save_path() {
 function open_path() {
 	var path = argsArray(arguments).join(" ");
 	if (!path) return;
+	pendingClips = {};
 	setBusy("open", "Opening session…");
 	outlet(0, "open_bundle", path);
 }
@@ -406,6 +474,7 @@ function save_complete(path, name) {
 	currentDocument = activeSaveDocument;
 	activeSaveDocument = null;
 	status.path = String(path || "");
+	linkSession();
 	status.name = String(name || "Untitled");
 	status.dirty = mutationSerial === activeSaveRevision ? 0 : 1;
 	status.confirmation = "";
@@ -460,6 +529,7 @@ function open_ready(dictName, path, name, missingPayload) {
 	}
 	currentDocument = document;
 	status.path = String(path || "");
+	linkSession();
 	status.name = String(name || "Untitled");
 	status.dirty = 0;
 	mutationSerial = 0;
@@ -491,6 +561,7 @@ function rack_swap_load(group, from, to, fromPayload, toPayload) {
 }
 
 function session_error(operation) {
+	saveAfterAction = "";
 	var message = argsArray(arguments).slice(1).join(" ");
 	activeSaveDocument = null;
 	setBusy("", String(operation || "Session") + " failed: " + message);

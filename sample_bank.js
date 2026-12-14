@@ -24,6 +24,10 @@ var runtimeAssignments = makeFilledArray(16, -1);
 var loadIndex = 0;
 var bankLoading = false;
 var loadTask = null;
+var startupTask = null;
+var appending = false;
+var queuedAssignments = {};
+var grabTargets = {};
 var FIRST_MENU_INDEX = 8;
 var FIRST_BANK_BUFFER = FIRST_MENU_INDEX + 1;
 var TRACK_COUNT = 16;
@@ -383,15 +387,21 @@ function finishLoad() {
 	var assignments = bank && Array.isArray(bank.trackAssignments) ?
 		bank.trackAssignments : [];
 	for (var track = 0; track < TRACK_COUNT; track++) {
-		var sampleIndex = count > 0 ?
+		if (appending && queuedAssignments[track] === undefined) {
+			publishAssignment(track);
+			continue;
+		}
+		var sampleIndex = queuedAssignments[track] !== undefined ? queuedAssignments[track] : count > 0 ?
 			assignmentIndex(assignments[track], count, track % count) : -1;
 		runtimeAssignments[track] = sampleIndex;
 		if (sampleIndex >= 0) {
 			messnamed((track + 2) + "[sample]select",
 				FIRST_MENU_INDEX + sampleIndex);
 		}
-		publishAssignment(track);
+		publishAssignment(track, queuedAssignments[track] !== undefined);
 	}
+	appending = false;
+	queuedAssignments = {};
 	publishHud("bank", count ? "ready" : "empty", manifestPath,
 		bank && typeof bank.root === "string" ? bank.root : "", count, bankSource);
 	publishFolders();
@@ -402,11 +412,24 @@ function finishLoad() {
 		(count === 1 ? "" : "s") + " from " + manifestPath + "\n");
 }
 
-function startBankLoad(path, loadedBank, sourceType) {
+function cancelScan() {
+	if (scanTask) scanTask.cancel();
+	closeScanFolder();
+	scanQueue = [];
+}
+
+function startBankLoad(path, loadedBank, sourceType, appendOnly) {
+	if (startupTask) startupTask.cancel();
+	cancelScan();
+	var previous = sampleRecords;
+	appending = !!appendOnly;
+	queuedAssignments = {};
 	bankLoading = true;
-	messnamed("gridrouter", "sampleBrowserClose");
-	messnamed("mlr_sample_preview", "stop");
-	stopPlaybackForBufferMutation();
+	if (!appending) {
+		messnamed("gridrouter", "sampleBrowserClose");
+		messnamed("mlr_sample_preview", "stop");
+		stopPlaybackForBufferMutation();
+	}
 	manifestPath = path;
 	manifestDirectory = directoryOf(path);
 	bank = loadedBank;
@@ -435,7 +458,7 @@ function startBankLoad(path, loadedBank, sourceType) {
 	if (folderIndexById(activeFolderId) < 0) activeFolderId = sampleFolders[0] ? sampleFolders[0].id : "";
 	pendingSamples = [];
 	sampleRecords = [];
-	runtimeAssignments = makeFilledArray(TRACK_COUNT, -1);
+	if (!appending) runtimeAssignments = makeFilledArray(TRACK_COUNT, -1);
 	var recordingDescriptors = {};
 	var loadedRecordings = bank && Array.isArray(bank.recordings) ? bank.recordings : [];
 	if (!loadedRecordings.length) {
@@ -498,15 +521,21 @@ function startBankLoad(path, loadedBank, sourceType) {
 					String(recordingDescriptor.source || "input") : ""
 			});
 			if (entryFolderIndex >= 0) sampleFolders[entryFolderIndex].sampleIndices.push(sampleRecords.length - 1);
-			if (isRecording && recordingDescriptor) {
+			if (isRecording && recordingDescriptor && (!appending || index >= previous.length)) {
 				var runtimeBuffer = FIRST_BANK_BUFFER + sampleRecords.length - 1;
 				messnamed("gridrouter", "recordingRegistered", String(entry.recordingId),
 					runtimeBuffer, String(recordingDescriptor.source || "input"), relative);
 			}
 		}
 	}
-	loadIndex = 0;
-	resetFileList();
+	loadIndex = appending ? previous.length : 0;
+	if (appending) {
+		for (var old = 0; old < previous.length; old++) {
+			sampleRecords[old].durationMs = previous[old].durationMs;
+			sampleRecords[old].channels = previous[old].channels;
+			sampleRecords[old].sampleRate = previous[old].sampleRate;
+		}
+	} else resetFileList();
 	publishHud("bank", "loading", manifestPath,
 		typeof bank.root === "string" ? bank.root : "", pendingSamples.length,
 		bankSource);
@@ -657,7 +686,7 @@ function finishSmartScan() {
 		samples: merged,
 		trackAssignments: assignments,
 		recordings: Object.keys(recordingAssets).map(function (id) { return recordingAssets[id]; })
-	}, folders.length > 1 ? "folder-library" : "smart-folder");
+	}, folders.length > 1 ? "folder-library" : "smart-folder", sampleRecords.length > 0);
 }
 
 function openNextScanFolder() {
@@ -709,6 +738,10 @@ function scanFolderStep() {
 }
 
 function scanFolder() {
+	if (bankLoading || pendingCapture) {
+		publishHud("notice", "warn", "Wait for loading or capture to finish");
+		return false;
+	}
 	var requested = arrayfromargs(arguments).join(" ");
 	if (!requested) return false;
 	var existingFolder = folderIndexByPath(requested);
@@ -774,6 +807,12 @@ function importFile() {
 	return true;
 }
 
+function importLiveClip(track, path) {
+	if (!supportedAudioPath(path) || track < 0 || track >= TRACK_COUNT) return false;
+	grabTargets[track] = pathKey(path);
+	return importFile(path);
+}
+
 function importDroppedFiles() {
 	if (bankLoading || scanCurrent || scanQueue.length || pendingCapture) {
 		dropTask.schedule(100);
@@ -810,10 +849,20 @@ function importDroppedFiles() {
 		if (existing >= 0) merged[existing].folderId = folder.id;
 		else merged.push({ path: path, folderId: folder.id });
 	}
-	if (paths.length > skipped) startBankLoad("folder-library", {
+	if (merged.length > sampleRecords.length || folders.length > sampleFolders.length ||
+		merged.some(function (entry, i) { return entry.folderId !== sampleRecords[i].folderId; })) startBankLoad("folder-library", {
 		version: 2, root: "", folders: folders, activeFolderId: selectedFolder,
 		samples: merged, trackAssignments: runtimeAssignments.slice()
-	}, "folder-library");
+	}, "folder-library", true);
+	for (var target in grabTargets) {
+		for (var sample = 0; sample < pendingSamples.length; sample++) {
+			if (pathKey(pendingSamples[sample]) === grabTargets[target]) {
+				assign(Number(target), sample);
+				break;
+			}
+		}
+	}
+	grabTargets = {};
 	if (skipped) publishHud("notice", "warn", "Some drops were skipped: sample or folder slots are full");
 }
 
@@ -913,8 +962,8 @@ function toggleCaptureSource() {
 function capturePress(trackIndex) {
 	var track = parseInt(trackIndex, 10);
 	if (!isFinite(track) || track < 0 || track >= TRACK_COUNT) return false;
-	if (pendingCapture) {
-		publishHud("notice", "warn", "Finish the current capture first");
+	if (pendingCapture || bankLoading || scanCurrent || scanQueue.length) {
+		publishHud("notice", "warn", "Finish loading or capture first");
 		messnamed("gridrouter", "trackCaptureState", track, "idle", 0, 0, "");
 		return false;
 	}
@@ -1047,6 +1096,11 @@ function assign(trackIndex, sampleIndex) {
 		publishHud("notice", "error", "Invalid sample assignment");
 		return false;
 	}
+	if (bankLoading) {
+		queuedAssignments[track] = sample;
+		markSessionDirty("sample assignment");
+		return true;
+	}
 	runtimeAssignments[track] = sample;
 	messnamed((track + 2) + "[sample]select", FIRST_MENU_INDEX + sample);
 	publishAssignment(track, true);
@@ -1085,6 +1139,13 @@ function sessionSnapshot(requestId) {
 		samples: samples,
 		assignments: runtimeAssignments.slice()
 	};
+	if (bankLoading) {
+		for (var track = 0; track < TRACK_COUNT; track++) {
+			if (queuedAssignments[track] !== undefined) snapshot.assignments[track] = queuedAssignments[track];
+			else if (!appending) snapshot.assignments[track] = assignmentIndex((bank.trackAssignments || [])[track],
+				pendingSamples.length, pendingSamples.length ? track % pendingSamples.length : -1);
+		}
+	}
 	var dictName = "mlr_session_bank_fragment";
 	var dict = new Dict(dictName);
 	dict.parse(JSON.stringify(snapshot));
@@ -1110,6 +1171,7 @@ function sessionApplyDict(dictName) {
 
 function sessionApply(payload) {
 	droppedPaths = [];
+	grabTargets = {};
 	if (dropTask) dropTask.cancel();
 	var source;
 	try { source = JSON.parse(String(payload || "{}")); }
@@ -1131,15 +1193,17 @@ function sessionApply(payload) {
 		// catalog recording entries resolve to their installed sidecar files.
 		recordings: Array.isArray(source.recordings) ? source.recordings : []
 	}, source.source || "session");
-	// finishLoad executes asynchronously; retain the guard until its first load
-	// step has been scheduled, then normal user changes become dirty again.
-	var releaseTask = new Task(function () { sessionStateApplying = false; }, this);
-	releaseTask.schedule(Math.max(100, samples.length * 40 + 100));
+	sessionStateApplying = false;
 	return result;
 }
 
 function sessionNew() {
+	if (startupTask) startupTask.cancel();
+	cancelScan();
+	queuedAssignments = {};
+	if (bankLoading) bank.trackAssignments = makeFilledArray(TRACK_COUNT, -1);
 	droppedPaths = [];
+	grabTargets = {};
 	if (dropTask) dropTask.cancel();
 	sessionStateApplying = true;
 	for (var track = 0; track < TRACK_COUNT; track++) {
@@ -1197,6 +1261,6 @@ function status() {
 
 function loadbang() {
 	setCaptureSource(captureSourceMode);
-	var task = new Task(reload, this);
-	task.schedule(150);
+	startupTask = new Task(reload, this);
+	startupTask.schedule(150);
 }

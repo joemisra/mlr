@@ -6,6 +6,9 @@
     "rect": [ 50.0, 80.0, 920.0, 520.0 ],
     "openinpresentation": 0,
     "boxes": [
+      { "box": { "id": "track-write", "maxclass": "newobj", "text": "r mlr_track_store", "patching_rect": [ 24.0, 406.0, 106.0, 22.0 ] } },
+      { "box": { "id": "track-table", "maxclass": "newobj", "text": "coll [mlr]ch 1", "patching_rect": [ 24.0, 440.0, 106.0, 22.0 ] } },
+      { "box": { "id": "cancel-dialog", "maxclass": "message", "text": "dialog_cancel", "patching_rect": [ 875.0, 265.0, 88.0, 22.0 ] } },
       { "box": { "id": "obj-command", "maxclass": "newobj", "text": "r mlr_session_cmd", "patching_rect": [ 24.0, 24.0, 128.0, 22.0 ], "numinlets": 0, "numoutlets": 1, "outlettype": [ "" ] } },
       { "box": { "id": "obj-dirty", "maxclass": "newobj", "text": "r mlr_session_dirty", "patching_rect": [ 170.0, 24.0, 140.0, 22.0 ], "numinlets": 0, "numoutlets": 1, "outlettype": [ "" ] } },
       { "box": { "id": "obj-fragment", "maxclass": "newobj", "text": "r mlr_session_fragment", "patching_rect": [ 328.0, 24.0, 155.0, 22.0 ], "numinlets": 0, "numoutlets": 1, "outlettype": [ "" ] } },
@@ -18,7 +21,7 @@
       { "box": { "id": "obj-node", "maxclass": "newobj", "text": "node.script mlr_session_manager.js @autostart 1", "patching_rect": [ 255.0, 216.0, 290.0, 22.0 ], "numinlets": 1, "numoutlets": 2, "outlettype": [ "", "" ] } },
       { "box": { "id": "obj-node-command", "maxclass": "newobj", "text": "r mlr_session_node_cmd", "patching_rect": [ 24.0, 216.0, 165.0, 22.0 ], "numinlets": 0, "numoutlets": 1, "outlettype": [ "" ] } },
       { "box": { "id": "obj-dialog-route", "maxclass": "newobj", "text": "route save_dialog open_dialog relink_dialog", "patching_rect": [ 570.0, 151.0, 270.0, 22.0 ], "numinlets": 1, "numoutlets": 4, "outlettype": [ "", "", "", "" ] } },
-      { "box": { "id": "obj-save-dialog", "maxclass": "newobj", "text": "savedialog", "patching_rect": [ 570.0, 216.0, 75.0, 22.0 ], "numinlets": 1, "numoutlets": 2, "outlettype": [ "", "bang" ] } },
+      { "box": { "id": "obj-save-dialog", "maxclass": "newobj", "text": "savedialog", "patching_rect": [ 570.0, 216.0, 75.0, 22.0 ], "numinlets": 1, "numoutlets": 3, "outlettype": [ "", "", "bang" ] } },
       { "box": { "id": "obj-open-dialog", "maxclass": "newobj", "text": "opendialog fold", "patching_rect": [ 665.0, 216.0, 105.0, 22.0 ], "numinlets": 1, "numoutlets": 2, "outlettype": [ "", "bang" ] } },
       { "box": { "id": "obj-relink-dialog", "maxclass": "newobj", "text": "opendialog fold", "patching_rect": [ 790.0, 216.0, 105.0, 22.0 ], "numinlets": 1, "numoutlets": 2, "outlettype": [ "", "bang" ] } },
       { "box": { "id": "obj-save-path", "maxclass": "newobj", "text": "prepend save_path", "patching_rect": [ 570.0, 266.0, 115.0, 22.0 ], "numinlets": 1, "numoutlets": 1, "outlettype": [ "" ] } },
@@ -28,6 +31,10 @@
       { "box": { "id": "obj-note", "maxclass": "comment", "text": "Central transaction owner: snapshots Max state, delegates filesystem work to Node, and applies only preflighted bundles.", "patching_rect": [ 255.0, 330.0, 620.0, 20.0 ] } }
     ],
     "lines": [
+      { "patchline": { "source": [ "track-write", 0 ], "destination": [ "track-table", 0 ] } },
+      { "patchline": { "source": [ "obj-save-dialog", 2 ], "destination": [ "cancel-dialog", 0 ] } },
+      { "patchline": { "source": [ "obj-open-dialog", 1 ], "destination": [ "cancel-dialog", 0 ] } },
+      { "patchline": { "source": [ "cancel-dialog", 0 ], "destination": [ "obj-bridge", 0 ] } },
       { "patchline": { "source": [ "obj-command", 0 ], "destination": [ "obj-bridge", 0 ] } },
       { "patchline": { "source": [ "obj-dirty", 0 ], "destination": [ "obj-bridge", 0 ] } },
       { "patchline": { "source": [ "obj-fragment", 0 ], "destination": [ "obj-bridge", 0 ] } },

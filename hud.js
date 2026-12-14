@@ -984,7 +984,13 @@ function drawSamplesPage(layout) {
 	var trackCharacters = Math.max(10, Math.floor((trackW - 16) / 5.8));
 	var sampleCharacters = Math.max(9, Math.floor((bankW - 36) / 5.8));
 
-	label("Tracks", x, y + 12, Model.COLORS.green);
+	if (Model.Product.liveHost) {
+		var grabWidth = (trackW - 4) / 2;
+		button("grab_clip", "GRAB CLIP", x, y, grabWidth, 18, false, Model.COLORS.green,
+			{ action: "grab_live", mode: "clip" });
+		button("grab_loop", "GRAB LOOP", x + grabWidth + 4, y, grabWidth, 18, false, Model.COLORS.cyan,
+			{ action: "grab_live", mode: "loop" });
+	} else label("Tracks", x, y + 12, Model.COLORS.green);
 	for (var track = 0; track < 16; track++) {
 		var ty = listTop + track * (rowHeight + rowGap);
 		var assigned = state.bank.assignments[track];
@@ -1482,6 +1488,8 @@ function activateRegion(region, doubleClick) {
 		var sample = state.bank.samples[state.selectedSample];
 		if (sample) sendCommand("sample_audition", state.selectedSample);
 		if (doubleClick) sendCommand("sample_assign", state.selectedTrack, state.selectedSample);
+	} else if (payload.action === "grab_live") {
+		sendCommand("grab_live", state.selectedTrack, payload.mode);
 	} else if (payload.action === "assign") {
 		if (state.selectedSample >= 0) sendCommand("sample_assign", state.selectedTrack, state.selectedSample);
 	} else if (payload.action === "sample_grid") {

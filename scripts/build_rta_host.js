@@ -2,6 +2,12 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const {createHash} = require('node:crypto');
+const {execFileSync} = require('node:child_process');
+
+function digest(file) {
+ return createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
 const {build, rtaEntry, visit, removeBoxes, object, connect} = require('./build_editions');
 
 const instrumentType = Buffer.from('iiii').readUInt32LE(0);
@@ -116,6 +122,24 @@ function device() {
  connect(p,'playing',0,'transition',0);
  connect(p,'transition',0,'stopped',0);
  connect(p,'stopped',0,'stop-all',0);
+ // Store only the saved bundle reference. A bang after device recall reads it once.
+ add('session-write','r rta_live_link',700,220);
+ add('session-link','pattr rta_session @thru 0',700,270);
+ const link=p.boxes.at(-1).box;
+ link.varname='rta_session';
+ link.saved_object_attributes={parameter_enable:1};
+ link.restore=["none"];
+ link.saved_attribute_attributes={valueof:{parameter_longname:'RTA Session',parameter_shortname:'Session',
+  parameter_type:3,parameter_invisible:1}};
+ p.parameters['session-link']=['RTA Session','Session',0];
+ add('read-link','deferlow',700,180);
+ add('restore-link','prepend live_recall',700,310);
+ add('session-command','s mlr_session_cmd',700,360);
+ connect(p,'ready',0,'read-link',0);
+ connect(p,'read-link',0,'session-link',0);
+ connect(p,'session-write',0,'session-link',0);
+ connect(p,'session-link',0,'restore-link',0);
+ connect(p,'restore-link',0,'session-command',0);
  // Monitor the same buses consumed by ch's speed calculation and pl's launch gate.
  add('tempo-read','r rta_live_tempo',220,405);
  add('pulse-read','r [mlr]trig',440,405);
@@ -137,6 +161,9 @@ function device() {
 
 function buildHost(destination) {
  build('rta',destination);
+ for (const moduleName of ['rta_clip.js','rta_extract.js']) {
+  fs.copyFileSync(path.join(__dirname,'../max-for-live',moduleName),path.join(destination,moduleName));
+ }
  const identityFile=path.join(destination,'mlr_product.js');
  const identity={...require(path.resolve(identityFile)),liveHost:true};
  fs.writeFileSync(identityFile,'"use strict";\nmodule.exports = Object.freeze('+JSON.stringify(identity)+');\n');
@@ -177,6 +204,15 @@ function buildHost(destination) {
  header.writeUInt32LE(body.length,28);
  fs.writeFileSync(path.join(destination,'RTA Host Instrument.amxd'),Buffer.concat([header,body]));
  fs.copyFileSync(path.join(__dirname,'../max-for-live/HOST.md'),path.join(destination,'START-HERE.md'));
+ const files={};
+ for(const name of fs.readdirSync(destination).sort()) files[name]=digest(path.join(destination,name));
+ let revision='unknown';
+ try {
+  revision=execFileSync('git',['describe','--always','--dirty'],{cwd:__dirname,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+ } catch {} // Building from a source archive.
+ fs.writeFileSync(path.join(destination,'HOST-BUILD.json'),JSON.stringify({revision,files},null,2)+'\n');
 }
+
+module.exports={buildHost,digest};
 
 if(require.main===module) buildHost(path.resolve(process.argv[2]));
