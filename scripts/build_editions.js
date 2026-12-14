@@ -166,6 +166,13 @@ function build(edition, destination) {
  // The example itself is safe to copy on ordinary monome rigs.
  fs.writeFileSync(path.join(destination,'mlr.local.example.json'),JSON.stringify({mechatrellis:false,editorColors:false,cvPulseEnabled:false},null,2)+'\n');
  if(edition==='rta')fs.writeFileSync(path.join(destination,'_rta.maxpat'),JSON.stringify(rtaEntry(),null,2)+'\n');
+ if(edition==='rta') {
+  // Unfrozen Max audio effect. The ptch chunk includes the terminating NUL.
+  const patch=fs.readFileSync(path.join(ROOT,'max-for-live','RTA Live Bridge.maxpat'));
+  const header=Buffer.from('616d706604000000616161616d65746104000000000000007074636800000000','hex');
+  header.writeUInt32LE(patch.length+1,28);
+  fs.writeFileSync(path.join(destination,'RTA Live Bridge.amxd'),Buffer.concat([header,patch,Buffer.alloc(1)]));
+ }
  const entry=edition==='rta'?'_rta.maxpat':'_mlr.maxpat';
  const files=fs.readdirSync(destination);
  const project={name:edition,version:1,autoorganize:0,hideprojectwindow:1,autolocalize:0,
@@ -194,4 +201,4 @@ if(require.main===module) {
   console.log(JSON.stringify(build(edition,path.resolve(destination))));
  }
 }
-module.exports={build,discover,references,transformPatch,rtaEntry};
+module.exports={build,discover,references,transformPatch,rtaEntry,visit,removeBoxes,object,connect};

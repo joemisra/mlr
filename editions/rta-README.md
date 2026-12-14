@@ -77,3 +77,16 @@ dropping an existing file does not duplicate its catalog entry. Select a sample
 and use ASSIGN (or double-click it) to assign it to the selected track. Import
 uses the existing bank loader, which stops playback while loading buffers.
 The native Sononym drag gesture still needs live Max verification.
+
+## Ableton Live bridge
+
+Open the generated ṛta project and its remote_hud.maxpat companion. Drag
+RTA Live Bridge.amxd onto an audio track in Live, click **Open / reconnect HUD**,
+and enter the eight-digit code printed in Max. Both apps run on the same Mac.
+Try a group level in the Strip page and watch it follow in the desktop HUD.
+Click the device button again if the service started after the device.
+
+The device passes the Live track's stereo signal through. To record ṛta, route
+its standalone output to a Live input through your audio interface or a virtual
+audio driver. Clock sync is separate. This version provides HUD control and
+monitoring, with timing and session storage owned by standalone ṛta.

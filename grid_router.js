@@ -1091,7 +1091,7 @@ restoreAllSequence64OwnedProperties();
 // enters a release archive or dirties the repository.
 var DIAGNOSTIC_LOG_PATH = "/tmp/mlr-diagnostic.log";
 var DIAGNOSTIC_LOG_MAX_BYTES = 8 * 1024 * 1024;
-var diagnosticEnabled = true;
+var diagnosticEnabled = !Product.liveHost;
 // Continuous playback tracing is opt-in: synchronous file writes share V8's
 // low-priority queue with preparation of the next musical event.
 var diagnosticPlaybackEnabled = false;
@@ -9717,12 +9717,26 @@ function sessionApplyDict(dictName) {
 	}
 }
 
+function liveTransportStop() {
+	releaseSequence64LiveRecording(true);
+	cancelPendingSceneLaunch("live_stop");
+	messnamed("[mlr]stop", "bang");
+	stopAllPlayback(true);
+	stopAllSequence64Auditions();
+	sequence64PendingLiveCut = null;
+	renderCompletePage(s.kmod, false);
+}
+
 function sessionStopAndReset() {
-	releaseNativeSequence64("session_stop", true);
-	resetPlaybackDisplay();
-	var workspace = ensureEditorWorkspaceDefaults();
 	sessionRecordingRestoreTask.cancel();
 	sessionRecordingRestoreQueue = [];
+	return stopAllPlayback(false);
+}
+
+function stopAllPlayback(keepEditor) {
+	releaseNativeSequence64(keepEditor ? "live_stop" : "session_stop", true);
+	resetPlaybackDisplay();
+	var workspace = ensureEditorWorkspaceDefaults();
 	for (var key in workspace.patterns64) {
 		var parts = key.split(":");
 		if (parts.length === 2) {
@@ -9757,7 +9771,7 @@ function sessionStopAndReset() {
 		clearChannelPlaybackPositions(channelIndex, -1);
 		sendNamedInt((channelIndex + 1) + "[pl]stop", 1);
 	}
-	resetEditorWorkspaceState(true, false);
+	if (!keepEditor) resetEditorWorkspaceState(true, false);
 	s.globalTransportRunning = 0;
 	restoreEditorGateFx();
 	publishHudEditorState();
@@ -9961,7 +9975,7 @@ function loadbang() {
 		gridHeight: s.gridHeight,
 		layout: ensureEditorWorkspaceDefaults().layoutMode
 	});
-	post("[grid_router] diagnostic logging on — " + DIAGNOSTIC_LOG_PATH + "\n");
+	if (diagnosticEnabled) post("[grid_router] diagnostic logging on — " + DIAGNOSTIC_LOG_PATH + "\n");
 	initialDisplayFrameTask.schedule(150);
 	initialPageColorTask.schedule(750);
 }

@@ -64,7 +64,7 @@
       { "box": { "id": "obj-full", "maxclass": "newobj", "text": ">=~ 0.9999", "numinlets": 2, "numoutlets": 1, "outlettype": ["signal"], "patching_rect": [750.0, 310.0, 72.0, 22.0] } },
       { "box": { "id": "obj-full-edge", "maxclass": "newobj", "text": "edge~", "numinlets": 1, "numoutlets": 2, "outlettype": ["bang", "bang"], "patching_rect": [750.0, 350.0, 45.0, 22.0] } },
       { "box": { "id": "obj-rreset", "maxclass": "newobj", "text": "r [mlr]reset", "numinlets": 0, "numoutlets": 1, "outlettype": [""], "patching_rect": [160.0, 380.0, 85.0, 22.0] } },
-      { "box": { "id": "obj-counter-reset", "maxclass": "message", "text": "reset", "numinlets": 2, "numoutlets": 1, "outlettype": [""], "patching_rect": [160.0, 415.0, 42.0, 22.0] } },
+      { "box": { "id": "obj-counter-reset", "maxclass": "message", "text": "set 0", "numinlets": 2, "numoutlets": 1, "outlettype": [""], "patching_rect": [160.0, 415.0, 42.0, 22.0] } },
       { "box": { "id": "obj-cancel-action", "maxclass": "newobj", "text": "t b b b b b", "numinlets": 1, "numoutlets": 5, "outlettype": ["bang", "bang", "bang", "bang", "bang"], "patching_rect": [270.0, 140.0, 82.0, 22.0] } },
       { "box": { "id": "obj-status-idle", "maxclass": "message", "text": "idle", "numinlets": 2, "numoutlets": 1, "outlettype": [""], "patching_rect": [370.0, 140.0, 35.0, 22.0] } }
     ],

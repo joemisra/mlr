@@ -6,6 +6,7 @@ autowatch = 1;
 inlets = 1;
 outlets = 1;
 
+var liveHost = typeof require === "function" && require("mlr_product.js").liveHost;
 var hudBpmValue = 120;
 var hudQuantizeValue = 16;
 var waveformCache = {};
@@ -22,7 +23,7 @@ function snapshot() {
 	messnamed("sample_bank", "hudSnapshot");
 	messnamed("togridmatrixio", "hudSnapshot");
 	messnamed("channel_strip_snapshot", "bang");
-	messnamed("mlr_rack_cmd", "snapshot");
+	if (!liveHost) messnamed("mlr_rack_cmd", "snapshot");
 	messnamed("mlr_session_cmd", "snapshot");
 	publish("clock", hudBpmValue, hudQuantizeValue);
 }
@@ -136,7 +137,7 @@ function strip_select(channelIndex) {
 
 function strip_snapshot() {
 	messnamed("channel_strip_snapshot", "bang");
-	messnamed("mlr_rack_cmd", "state_snapshot");
+	if (!liveHost) messnamed("mlr_rack_cmd", "state_snapshot");
 }
 
 function strip_set(channelIndex, parameter, incomingValue) {
@@ -159,6 +160,7 @@ function strip_set(channelIndex, parameter, incomingValue) {
 }
 
 function rack_command(groupIndex, slotIndex, action) {
+	if (liveHost) return;
 	var group = parseInt(groupIndex, 10);
 	var slot = parseInt(slotIndex, 10);
 	if (!isFinite(group) || group < 0 || group >= 8 ||
@@ -190,7 +192,7 @@ function rack_move(groupIndex, slotIndex, targetIndex) {
 }
 
 function rack_refresh() {
-	messnamed("mlr_rack_cmd", "refresh");
+	if (!liveHost) messnamed("mlr_rack_cmd", "refresh");
 }
 
 function session_command(action) {

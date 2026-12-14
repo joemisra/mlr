@@ -125,7 +125,11 @@ function beginSnapshot(operation, path) {
 	setBusy(operation, operation === "save" ? "Collecting session state…" : "Collecting session state…");
 	messnamed("gridrouter", "sessionSnapshot", id);
 	messnamed("sample_bank", "sessionSnapshot", id);
-	messnamed("mlr_rack_session", "sessionSnapshot", id);
+	if (Model.Product.liveHost) {
+		var groups = [];
+		for (var group = 0; group < 8; group++) groups.push({ id: group, slots: [{}, {}, {}, {}] });
+		pendingTransactions[id].fragments.rack = { groups: groups };
+	} else messnamed("mlr_rack_session", "sessionSnapshot", id);
 	messnamed("channel_strip_snapshot", "bang");
 	messnamed("gridrouter", "hudSnapshot");
 	finishSnapshot(id);
@@ -299,7 +303,7 @@ function performAction(action) {
 		setBusy("new", "Creating new session…");
 		messnamed("gridrouter", "sessionNew");
 		messnamed("sample_bank", "sessionNew");
-		messnamed("mlr_rack_session", "sessionNew");
+		if (!Model.Product.liveHost) messnamed("mlr_rack_session", "sessionNew");
 		for (var channel = 1; channel <= 8; channel++) {
 			var defaults = { engine: 0, cutoff: 1, resonance: 0, threshold: -18,
 				ratio: 4, attack: 10, release: 120, knee: 6, makeup: 0,
@@ -433,7 +437,7 @@ function applyDocument(document) {
 	applyDict.parse(JSON.stringify(document));
 	messnamed("gridrouter", "sessionApplyDict", applyDictName);
 	messnamed("sample_bank", "sessionApplyDict", applyDictName);
-	messnamed("mlr_rack_session", "sessionApplyDict", applyDictName);
+	if (!Model.Product.liveHost) messnamed("mlr_rack_session", "sessionApplyDict", applyDictName);
 	for (var stripIndex = 0; stripIndex < 8; stripIndex++) {
 		var strip = document.channelStrips[stripIndex] || {};
 		for (var parameter in strip) {
@@ -503,7 +507,7 @@ function loadbang() {
 		messnamed("gridrouter", "hudSnapshot");
 		messnamed("sample_bank", "hudSnapshot");
 		messnamed("channel_strip_snapshot", "bang");
-		messnamed("mlr_rack_cmd", "snapshot");
+		if (!Model.Product.liveHost) messnamed("mlr_rack_cmd", "snapshot");
 		publishStatus();
 	}, this);
 	task.schedule(250);

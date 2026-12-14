@@ -305,6 +305,10 @@ function validateDocument(source) {
 			}
 			for (var slotIndex = 0; slotIndex < rack.slots.length; slotIndex++) {
 				var slot = rack.slots[slotIndex] || {};
+				if (Product.liveHost && (slot.uri || slot.snapshot)) {
+					errors.push("This session uses plug-in racks. Open it in standalone ṛta.");
+					return { valid: false, errors: errors };
+				}
 				if (slot.uri && slot.format !== "vst3" && slot.format !== "au") {
 					errors.push("Unsupported plugin format in rack " + (rackIndex + 1));
 				}

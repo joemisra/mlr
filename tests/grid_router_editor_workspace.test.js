@@ -5402,3 +5402,27 @@ for (const edition of ['mlr','rta']) test(`${edition} native phase cut toggle, p
  assert.equal(c.phaseCutState(2).division,6);assert.equal(c.phaseCutState(2).ramp,2);
  assert.equal(c.phaseCutToggle(9),false);
 });
+
+test('Live Stop disarms all groups, recorder playback and scene launches while keeping editor focus', () => {
+ const harness = createSequence64Harness();
+ const router = harness.context;
+ selectGroup(harness, 0);
+ const workspace = router.s.editorWorkspace;
+ router.setSequence64TargetRunning('group', 0, 1);
+ workspace.pendingSceneLaunch = {type:'scene', sceneIndex:1, dueClock:64};
+ router.s.sequencers[0].on = 1;
+ router.sessionRecordingRestoreQueue.push({buffer:1});
+ harness.clearLog();
+ router.liveTransportStop();
+ assert.equal(workspace.pendingSceneLaunch,null);
+ assert.equal(workspace.patterns64['group:0'].running,0);
+ assert.equal(workspace.targetType,'group');
+ assert.equal(workspace.targetId,0);
+ assert.equal(router.s.globalTransportRunning,0);
+ assert.ok(router.s.sequencers.every(seq=>!seq.on));
+ assert.equal(router.sessionRecordingRestoreQueue.length,1);
+ for (let group=1; group<=8; group++) {
+  assert.ok(harness.namedMessages.some(m=>m[0]===group+'[pl]stop'));
+  assert.ok(harness.namedMessages.some(m=>m[0]==='sequence64_audio_cancel' && m.at(-1)===group));
+ }
+});

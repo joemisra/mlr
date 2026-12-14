@@ -826,7 +826,7 @@ function drawStripPage(layout) {
 	button("strip_tab:builtin", "BUILT-IN", x + 8, y + 8, 70, 26,
 		state.stripView === "builtin", Model.COLORS.green,
 		{ action: "strip_tab", view: "builtin" });
-	button("strip_tab:rack", "RACK", x + 82, y + 8, 54, 26,
+	if (!Model.Product.liveHost) button("strip_tab:rack", "RACK", x + 82, y + 8, 54, 26,
 		state.stripView === "rack", Model.COLORS.cyan,
 		{ action: "strip_tab", view: "rack" });
 	var groupStart = x + (layout.compact ? 146 : 174);

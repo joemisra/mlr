@@ -814,7 +814,7 @@ function selectChannelStrip(state, channelIndex) {
 }
 
 function setStripView(state, view) {
-	state.stripView = String(view) === "rack" ? "rack" : "builtin";
+	state.stripView = !Product.liveHost && String(view) === "rack" ? "rack" : "builtin";
 	return state.stripView;
 }
 
